@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<!-- PWA (hosting GitHub Pages) — manifest + ikon PNG nyata, tampilan
+     standalone fullscreen tanpa banner Google. Backend tetap Apps Script
+     (URL /exec di bawah) — sheet dan rumus tidak berubah. -->
+<meta name="theme-color" content="#36454F">
+<meta name="application-name" content="Rekap Pulsa">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Rekap Pulsa">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Rekap Pulsa</title>
+<style>
+/* v3: charcoal #36454F + oren #ED6D26 seperti ZPOS. Mode TERANG dikunci:
+   color-scheme: light saja, tidak ada @media (prefers-color-scheme: dark). */
+:root{color-scheme:light;--charcoal:#36454F;--brand:#ED6D26;--brand-dark:#C2410C;--slate:#111827;--muted:#6B7280;--line:#E5E7EB;--bg:#e9eaee;--card:#fff;--green:#22C55E;--amber:#F7C948;--red:#dc2626}
+*{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--slate);line-height:1.5}
+header{background:var(--charcoal);color:#fff;padding:18px 16px 22px;position:sticky;top:0;z-index:10;box-shadow:0 4px 20px rgba(54,69,79,.35)}
+.head{max-width:720px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{display:flex;gap:12px;align-items:center}
+.logo .mark{width:44px;height:44px;border-radius:14px;background:var(--brand);display:grid;place-items:center;font-size:22px}
+.logo b{font-size:20px;display:block;line-height:1.1} .logo small{opacity:.85;font-size:13px}
+.role-badge{background:var(--brand);color:#fff;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.05em}
+.role-badge.kasir{background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.4)}
+header .pill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;padding:8px 12px;border-radius:999px;cursor:pointer;font-size:13px}
+header .pill.admin-link{border-color:var(--brand);color:#fff}
+nav{max-width:720px;margin:-14px auto 0;padding:0 16px;display:none;gap:8px;overflow-x:auto;position:relative;z-index:11}
+nav.show{display:flex}
+nav button{white-space:nowrap;border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:999px;cursor:pointer;font-size:14px;box-shadow:0 2px 8px rgba(15,23,42,.06)}
+nav button.active{background:var(--charcoal);color:#fff;border-color:var(--charcoal)}
+main{max-width:720px;margin:0 auto;padding:18px 16px 40px}
+section{display:none} section.active{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 2px 10px rgba(15,23,42,.04)}
+.card h3{margin:0 0 12px;font-size:17px} .card h4{margin:18px 0 6px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stat{padding:16px} .stat .ico{font-size:20px} .stat span{color:var(--muted);font-size:13px;display:block;margin-top:6px} .stat b{font-size:20px;display:block;margin-top:2px}
+.stat.accent{background:var(--charcoal);border-color:var(--charcoal);color:#fff}
+.stat.accent span{color:rgba(255,255,255,.75)} .stat.accent b{color:var(--brand)}
+input,select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:12px;margin:5px 0 10px;font-size:15px;background:#fff}
+input:focus,select:focus{outline:2px solid #FDBA74;border-color:var(--brand)}
+label{font-size:13px;color:#475569;font-weight:600}
+button.primary{background:var(--brand);color:#fff;border:0;padding:12px 18px;border-radius:12px;cursor:pointer;font-weight:700;font-size:15px;width:100%}
+button.secondary{background:#FFF1E6;color:var(--brand-dark);border:0;padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:600}
+button.danger{background:#fee2e2;color:var(--red);border:0;padding:7px 10px;border-radius:8px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:#f8fafc;color:var(--muted);font-size:12px;text-transform:uppercase}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+tr:hover td{background:#f8fafc}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.flex{display:flex;gap:12px;flex-wrap:wrap} .flex>*{flex:1;min-width:180px}
+.notice{background:#fef9c3;border:1px solid #fde68a;padding:12px 14px;border-radius:14px;margin-bottom:14px;font-size:14px}
+code{background:#f1f5f9;padding:2px 6px;border-radius:6px}
+.formula{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;font-size:14px}
+.formula b{display:block}
+.bar{height:10px;background:var(--brand);border-radius:999px;margin:4px 0 10px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px} .kv span{color:var(--muted)} .kv b{text-align:right}
+.chip{display:inline-block;background:#FFF1E6;color:var(--brand-dark);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+/* Keypad PIN */
+.pin-dots{display:flex;gap:12px;justify-content:center;margin:18px 0}
+.pin-dots span{width:16px;height:16px;border-radius:50%;border:2px solid var(--charcoal);display:block}
+.pin-dots span.on{background:var(--brand);border-color:var(--brand)}
+.keypad{display:grid;grid-template-columns:repeat(3,72px);gap:10px;justify-content:center}
+.keypad button{width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:22px;font-weight:700;cursor:pointer}
+.keypad button:active{background:#FFF1E6;border-color:var(--brand)}
+.pin-error{color:var(--red);text-align:center;min-height:20px;font-size:14px}
+/* Date picker kalender (v3.4) — header charcoal, pilihan oren */
+#fTanggal{cursor:pointer;background:#fff}
+.dp-overlay{position:fixed;inset:0;background:rgba(17,24,39,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.dp-modal{background:#fff;border-radius:18px;width:100%;max-width:360px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.dp-head{background:var(--charcoal);color:#fff;padding:18px 20px 16px}
+.dp-head .dp-year{font-size:14px;opacity:.8}
+.dp-head .dp-selected{font-size:30px;font-weight:700;line-height:1.2;margin-top:2px}
+.dp-nav{display:flex;align-items:center;justify-content:space-between;padding:10px 8px}
+.dp-nav button{border:0;background:none;font-size:22px;cursor:pointer;color:var(--charcoal);padding:6px 14px}
+.dp-nav span{font-size:16px;font-weight:700;color:var(--charcoal)}
+.dp-week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;font-weight:700;color:var(--muted);padding:0 12px}
+.dp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:4px 12px 10px;justify-items:center}
+.dp-grid .dp-empty{width:40px;height:40px}
+.dp-day{width:40px;height:40px;border-radius:50%;border:0;background:none;font-size:15px;cursor:pointer;color:var(--slate)}
+.dp-day:active{background:#FFF1E6}
+.dp-day.today{border:2px solid var(--brand);color:var(--brand-dark);font-weight:700}
+.dp-day.selected{background:var(--brand);color:#fff;font-weight:700}
+.dp-actions{display:flex;justify-content:flex-end;gap:4px;padding:6px 12px 14px}
+.dp-actions button{border:0;background:none;cursor:pointer;font-size:15px;font-weight:700;padding:10px 16px;border-radius:8px}
+.dp-batal{color:var(--muted)}
+.dp-oke{color:var(--brand)}
+/* Notifikasi bertema aplikasi (v3.6) — menggantikan dialog bawaan browser.
+   Satu overlay + kartu modal tengah layar, tema charcoal/oren seperti aplikasi.
+   z-index 60 agar tampil di atas date picker (50). */
+.nt-overlay{position:fixed;inset:0;background:rgba(17,24,39,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+.nt-modal{background:#fff;border-radius:18px;width:100%;max-width:340px;padding:24px 20px 20px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35);animation:fade .2s ease}
+.nt-icon{width:56px;height:56px;border-radius:50%;background:#FFF1E6;color:var(--brand);display:grid;place-items:center;font-size:28px;font-weight:700;margin:0 auto 12px}
+.nt-modal.error .nt-icon{background:#fee2e2;color:var(--red)}
+.nt-modal h3{margin:0 0 6px;font-size:18px}
+.nt-modal p{margin:0 0 16px;color:var(--muted);font-size:14px}
+.nt-actions{display:flex;gap:10px;justify-content:center}
+.nt-actions button{border:0;padding:11px 18px;border-radius:12px;cursor:pointer;font-weight:700;font-size:15px}
+.nt-ok{background:var(--brand);color:#fff;min-width:110px}
+.nt-batal{background:#e9eaee;color:var(--slate)}
+.nt-ya{background:var(--brand);color:#fff}
+.nt-modal.error .nt-ok{background:var(--red)}
+@media print{header,nav,.noprint{display:none!important}}
+</style>
+</head>
+<body>
+<header><div class="head"><div class="logo"><div class="mark">📱</div><div><b>Rekap Pulsa</b><small id="modeLabel">Memuat data…</small></div></div><div style="display:flex;gap:8px;align-items:center"><span id="roleBadge" class="role-badge kasir">KASIR</span><button id="btnAdmin" class="pill admin-link" onclick="bukaPin()">Admin</button><button id="btnLock" class="pill" style="display:none" onclick="kunciAdmin()">🔒 Kunci</button><button id="btnReload" class="pill" style="display:none" onclick="loadData()">↻ Muat Ulang</button></div></div></header>
+<nav id="nav">
+<button onclick="show('dashboard',this)">🏠 Dashboard</button>
+<button onclick="show('input',this)">✏️ Input Harian</button>
+<button onclick="show('riwayat',this)">📋 Riwayat</button>
+<button onclick="show('bulanan',this)">📊 Bulanan</button>
+<button onclick="show('pengaturan',this)">⚙️ Pengaturan</button>
+<button onclick="show('rumus',this)">🧮 Rumus</button>
+</nav>
+<main>
+<div id="onlineNotice" class="notice" style="display:none">ONLINE SAJA: aplikasi ini belum terhubung ke sheet REKAP PULSA, jadi belum bisa dipakai. Deploy lewat Apps Script di sheet itu, lalu buka URL Web App-nya, atau isi URL Web App di menu Pengaturan (Admin).</div>
+
+<section id="pin">
+<div class="card" style="text-align:center;max-width:420px;margin:0 auto"><div style="font-size:44px">🔒</div><h3>Masukkan PIN Admin</h3>
+<div class="pin-dots" id="pinDots"><span></span><span></span><span></span><span></span></div>
+<div class="pin-error" id="pinError"></div>
+<div class="keypad">
+<button onclick="pinDigit('1')">1</button><button onclick="pinDigit('2')">2</button><button onclick="pinDigit('3')">3</button>
+<button onclick="pinDigit('4')">4</button><button onclick="pinDigit('5')">5</button><button onclick="pinDigit('6')">6</button>
+<button onclick="pinDigit('7')">7</button><button onclick="pinDigit('8')">8</button><button onclick="pinDigit('9')">9</button>
+<button onclick="pinBatal()">Batal</button><button onclick="pinDigit('0')">0</button><button onclick="pinHapus()">⌫</button>
+</div></div>
+</section>
+
+<section id="dashboard">
+<div class="grid" id="stats"></div>
+<div class="card"><h3>Posisi Terakhir <span id="tglTerakhir" class="chip"></span></h3><div class="kv" id="posisi"></div></div>
+<div class="card"><h3>📈 Tren Total Aset</h3><div id="chartAset"></div></div>
+<div class="card"><h3>💰 Penjualan per Bulan</h3><div id="chartBulan"></div></div>
+</section>
+
+<section id="input">
+<div class="card">
+<input id="fRow" type="hidden">
+<label>Tanggal <input id="fTanggal" type="text" readonly placeholder="DD/MM/YYYY" onclick="bukaPickerTanggal()"></label>
+<h4>Saldo Akhir</h4>
+<div class="flex">
+<label><span data-label-for="mitra">Saldo Mitra</span> <input id="fMitra" type="text" inputmode="numeric" data-money="1" value="0"></label>
+<label><span data-label-for="cg">Saldo CG</span> <input id="fCg" type="text" inputmode="numeric" data-money="1" value="0"></label>
+<label><span data-label-for="digipos">Saldo Digipos</span> <input id="fDigipos" type="text" inputmode="numeric" data-money="1" value="0"></label>
+<label><span data-label-for="dana">Saldo Dana</span> <input id="fDana" type="text" inputmode="numeric" data-money="1" value="0"></label>
+<label><span data-label-for="lain">Saldo Lain</span> <input id="fLain" type="text" inputmode="numeric" data-money="1" value="0"></label>
+</div>
+<div class="flex" id="extraSaldoFields"></div>
+<h4>Pemasukan</h4>
+<div class="flex">
+<label>(PEM.) Penjualan <input id="fPenjualan" type="text" inputmode="numeric" data-money="1" value="0"></label>
+<label>(PEM.) Pembayaran Piutang <input id="fBayarPiutang" type="text" inputmode="numeric" data-money="1" value="0"></label>
+</div>
+<h4>Pengeluaran</h4>
+<div class="flex">
+<label>(PENG.) Isi Saldo <input id="fIsiSaldo" type="text" inputmode="numeric" data-money="1" value="0"></label>
+<label>(PENG.) Piutang <input id="fPiutang" type="text" inputmode="numeric" data-money="1" value="0"></label>
+<label>(PENG.) Lain-lain <input id="fLainLain" type="text" inputmode="numeric" data-money="1" value="0"></label>
+</div>
+<div class="flex noprint"><button class="primary" onclick="simpan()">💾 Simpan ke Sheet</button><button class="secondary" onclick="resetForm()">Batal / Form Baru</button></div>
+</div>
+</section>
+
+<section id="riwayat">
+<div class="card"><h3>📋 Riwayat Rekap</h3>
+<div class="flex"><input id="cari" placeholder="Cari tanggal, misal 01/2026…" oninput="renderRiwayat()"><select id="filterBulan" onchange="renderRiwayat()"><option value="">Semua bulan</option></select></div>
+<div class="tablewrap" id="riwayatTable" style="margin-top:12px"></div>
+<button class="secondary noprint" onclick="exportCSV()">⬇ Export Riwayat (CSV)</button> <button class="secondary noprint" onclick="window.print()">🖨 Cetak</button></div>
+</section>
+
+<section id="bulanan">
+<div class="card"><h3>📊 Rekap Bulanan</h3><div id="bulananTable"></div></div>
+</section>
+
+<section id="pengaturan">
+<div class="card"><h3>⚙️ Pengaturan — Kolom Saldo</h3>
+<h4>Kolom saldo dasar (C–G)</h4>
+<label>Saldo 1 (kolom C, semula Mitra) <input id="sMitra"></label>
+<label>Saldo 2 (kolom D, semula CG) <input id="sCg"></label>
+<label>Saldo 3 (kolom E, semula Digipos) <input id="sDigipos"></label>
+<label>Saldo 4 (kolom F, semula Dana) <input id="sDana"></label>
+<label>Saldo 5 (kolom G, semula Lain) <input id="sLain"></label>
+<div id="extraSaldoSettings"></div>
+<h4>Tambah kolom saldo baru</h4>
+<label>Nama saldo baru <input id="sNewSaldo" placeholder="misal OVO"></label>
+<button class="secondary" onclick="tambahSaldoKolom()">＋ Tambah Kolom Saldo</button>
+<div style="margin-top:16px"><button class="primary" onclick="simpanLabels()">💾 Simpan Nama Saldo</button></div>
+<h3 style="margin-top:22px">Tunai Awal (P) — untuk input berikutnya</h3>
+<p style="color:var(--muted);font-size:14px">Kosong = otomatis; isi hanya untuk baris pertama / reset, dipakai sekali.</p>
+<p id="nextTunaiInfo" style="font-size:14px"></p>
+<label>Tunai awal berikutnya <input id="sNextTunaiAwal" type="text" inputmode="numeric" data-money="1" placeholder="otomatis"></label>
+<div class="flex noprint"><button class="secondary" onclick="simpanNextTunaiAwal()">💾 Simpan Tunai Awal Berikutnya</button><button class="secondary" onclick="hapusNextTunaiAwal()">Hapus / Kembali Otomatis</button></div>
+<h3 style="margin-top:22px">PIN Admin</h3>
+<label>PIN lama <input id="pinLama" type="password" inputmode="numeric" maxlength="8"></label>
+<label>PIN baru (4–8 digit angka) <input id="pinBaru" type="password" inputmode="numeric" maxlength="8"></label>
+<button class="secondary" onclick="gantiPin()">🔑 Ganti PIN</button>
+<h3 style="margin-top:22px">Koneksi</h3>
+<label>URL Web App Apps Script <input id="sApiUrl" placeholder="https://script.google.com/macros/s/.../exec"></label>
+<button class="secondary" onclick="simpanApiUrl()">Simpan URL &amp; Muat Ulang</button>
+<button class="secondary" onclick="localStorage.removeItem('rekap_api_url');location.reload()">Hapus URL</button>
+</div>
+</section>
+
+<section id="rumus">
+<div class="card"><h3>🧮 Rumus di Sheet — persis seperti di REKAP PULSA</h3>
+<div class="formula"><b>H — Saldo Tunai</b><code>=P{baris}</code><br>Tunai awal hari itu.</div>
+<div class="formula"><b>P — Tunai (awal)</b><code>=N{baris sebelumnya}</code><br>Kecuali baris pertama (diisi manual Rp525.000) dan reset manual (misal 15/12/2025: Rp492.000). Tunai Awal manual kini diatur Admin dari Pengaturan (dipakai sekali untuk simpan berikutnya). Baris kosong di bawah data dilewati.</div>
+<div class="formula"><b>N — Total Saldo Tunai</b><code>=P+I+J-K-M</code><br>P = Tunai awal, I = (PEM.) Penjualan, J = (PEM.) Pembayaran Piutang, K = (PENG.) Isi Saldo, M = (PENG.) Lain-lain.<br><b>Catatan penting:</b> L (PENG.) Piutang <b>tidak</b> mengurangi tunai di rumus ini.</div>
+<div class="formula"><b>R — Total Piutang</b><code>=T+L-J</code><br>Kolom T praktis kosong kecuali T2 = 0, jadi di praktiknya <code>R = L − J</code>. L = (PENG.) Piutang hari itu, J = (PEM.) Pembayaran Piutang.</div>
+<div class="formula"><b>S — Total Aset</b><code id="rumusS">=SUM(C:G)+N+R</code><br>C:G = 5 saldo elektronik (+ kolom tambahan U, V, … bila ada). R = Total Piutang pada baris yang sama. Jadi <code>S = saldo elektronik + N + R</code>.</div>
+</div>
+</section>
+</main>
+<div id="datePickerOverlay" class="dp-overlay" style="display:none" onclick="if(event.target===this) tutupPickerTanggal()">
+<div class="dp-modal" role="dialog" aria-modal="true" aria-label="Pilih tanggal">
+<div class="dp-head"><div class="dp-year" id="dpYear">2026</div><div class="dp-selected" id="dpSelected">Min, 29 Nov</div></div>
+<div class="dp-nav"><button type="button" onclick="geserBulanPicker(-1)" aria-label="Bulan sebelumnya">‹</button><span id="dpMonthLabel">November 2026</span><button type="button" onclick="geserBulanPicker(1)" aria-label="Bulan berikutnya">›</button></div>
+<div class="dp-week"><span>M</span><span>S</span><span>S</span><span>R</span><span>K</span><span>J</span><span>S</span></div>
+<div class="dp-grid" id="dpGrid"></div>
+<div class="dp-actions"><button type="button" class="dp-batal" onclick="tutupPickerTanggal()">BATAL</button><button type="button" class="dp-oke" onclick="konfirmasiPickerTanggal()">OKE</button></div>
+</div>
+</div>
+<div id="ntOverlay" class="nt-overlay" style="display:none" onclick="if(event.target===this) ntKetukLuar()">
+<div class="nt-modal" role="dialog" aria-modal="true" aria-label="Notifikasi">
+<div class="nt-icon" id="ntIcon">✓</div>
+<h3 id="ntTitle">Berhasil</h3>
+<p id="ntMsg"></p>
+<div class="nt-actions" id="ntActions"></div>
+</div>
+</div>
+<script>
+let DATA={rows:[],perBulan:[],ringkasan:{},terakhir:null,lastTotalTunai:0};
+let LABELS={mitra:'Mitra',cg:'CG',digipos:'Digipos',dana:'Dana',lain:'Lain'};
+let EXTRA=[]; // [{key,label,col}]
+let ROLE='kasir';
+let PIN=sessionStorage.getItem('rekap_admin_pin')||'';
+const rp=n=>'Rp '+(Math.round(n||0)).toLocaleString('id-ID');
+/* ---- Pemisah ribuan (v3.2) ----
+ * Tampilan: angka uang diketik/ditampilkan "1.250.000" (titik, format id-ID).
+ * Nilai ke server: SELALU angka polos tanpa titik, lewat parseMoneyValue(),
+ * supaya num() di Code-v3.gs dan rumus sheet tidak rusak. */
+function parseMoneyValue(v){
+  if(v===null || v===undefined) return 0;
+  var str=String(v).trim();
+  if(str==='') return 0;
+  str=str.replace(/Rp/gi,'').replace(/\s/g,'');
+  var neg = str.indexOf('-')===0;
+  str=str.replace(/-/g,'');
+  // "1.250.000,50" -> 1250000.50 ; "1.250.000" -> 1250000 ; "1250,50" -> 1250.50
+  if(str.indexOf(',')!==-1){ str=str.replace(/\./g,'').replace(',','.'); }
+  else { str=str.replace(/\./g,''); }
+  var n=parseFloat(str);
+  if(isNaN(n)) return 0;
+  return neg ? -n : n;
+}
+function formatMoney(n){
+  var v=parseMoneyValue(n);
+  return Math.round(v).toLocaleString('id-ID');
+}
+function formatMoneyInput(el){
+  var raw=el.value;
+  var caret=0;
+  try{ caret=el.selectionStart||0; }catch(e){ caret=raw.length; }
+  var digitsBefore=raw.slice(0,caret).replace(/[^0-9]/g,'').length;
+  var digits=raw.replace(/[^0-9]/g,'').replace(/^0+(?=\d)/,'');
+  if(digits===''){ el.value=''; return; }
+  var formatted=Number(digits).toLocaleString('id-ID');
+  el.value=formatted;
+  var pos=0, counted=0;
+  while(pos<formatted.length && counted<digitsBefore){
+    if(/[0-9]/.test(formatted.charAt(pos))) counted++;
+    pos++;
+  }
+  try{ el.setSelectionRange(pos,pos); }catch(e){}
+}
+function attachMoneyInput(el, allowEmpty){
+  if(!el || el.dataset.moneyBound) return;
+  el.dataset.moneyBound='1';
+  el.addEventListener('input', function(){ formatMoneyInput(el); });
+  el.addEventListener('focus', function(){ if(el.value==='0') el.value=''; });
+  el.addEventListener('blur', function(){
+    var t=el.value.trim();
+    if(t===''){ if(!allowEmpty) el.value='0'; return; }
+    el.value=formatMoney(t);
+  });
+}
+function setMoneyValue(id, v){
+  var el=document.getElementById(id);
+  if(el) el.value=formatMoney(v);
+}
+/* ---- Date picker kalender (v3.4) ----
+ * Field #fTanggal tetap string DD/MM/YYYY (format ke server tidak berubah),
+ * hanya cara isinya diganti: ketuk -> popup kalender tema charcoal/oren. */
+const HARI_ID=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+const BULAN_SINGKAT_ID=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const BULAN_PANJANG_ID=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+let pickerTahun=0, pickerBulan=0, pickerTerpilih=null;
+function pad2(n){ return ('0'+n).slice(-2); }
+function formatTanggalID(d){ return pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFullYear(); }
+function parseTanggalID(s){
+  var m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s||'').trim());
+  if(!m) return null;
+  var d=new Date(+m[3], +m[2]-1, +m[1]);
+  if(d.getFullYear()!==+m[3] || d.getMonth()!==+m[2]-1 || d.getDate()!==+m[1]) return null;
+  return d;
+}
+function labelTanggalPilihan(d){ return HARI_ID[d.getDay()]+', '+d.getDate()+' '+BULAN_SINGKAT_ID[d.getMonth()]; }
+function bukaPickerTanggal(){
+  var cur=parseTanggalID(document.getElementById('fTanggal').value) || new Date();
+  pickerTerpilih=new Date(cur.getFullYear(), cur.getMonth(), cur.getDate());
+  pickerTahun=pickerTerpilih.getFullYear();
+  pickerBulan=pickerTerpilih.getMonth();
+  renderPickerTanggal();
+  document.getElementById('datePickerOverlay').style.display='flex';
+}
+function renderPickerTanggal(){
+  document.getElementById('dpYear').textContent=pickerTerpilih.getFullYear();
+  document.getElementById('dpSelected').textContent=labelTanggalPilihan(pickerTerpilih);
+  document.getElementById('dpMonthLabel').textContent=BULAN_PANJANG_ID[pickerBulan]+' '+pickerTahun;
+  var hariIni=new Date();
+  var pertama=new Date(pickerTahun, pickerBulan, 1).getDay();
+  var jumlahHari=new Date(pickerTahun, pickerBulan+1, 0).getDate();
+  var html='';
+  for(var i=0;i<pertama;i++) html+='<span class="dp-empty"></span>';
+  for(var d=1;d<=jumlahHari;d++){
+    var cls='dp-day';
+    if(d===hariIni.getDate() && pickerBulan===hariIni.getMonth() && pickerTahun===hariIni.getFullYear()) cls+=' today';
+    if(d===pickerTerpilih.getDate() && pickerBulan===pickerTerpilih.getMonth() && pickerTahun===pickerTerpilih.getFullYear()) cls+=' selected';
+    html+='<button type="button" class="'+cls+'" onclick="pilihTanggalPicker('+d+')">'+d+'</button>';
+  }
+  document.getElementById('dpGrid').innerHTML=html;
+}
+function pilihTanggalPicker(d){
+  pickerTerpilih=new Date(pickerTahun, pickerBulan, d);
+  renderPickerTanggal();
+}
+function geserBulanPicker(delta){
+  pickerBulan+=delta;
+  if(pickerBulan<0){ pickerBulan=11; pickerTahun--; }
+  if(pickerBulan>11){ pickerBulan=0; pickerTahun++; }
+  renderPickerTanggal();
+}
+function tutupPickerTanggal(){
+  document.getElementById('datePickerOverlay').style.display='none';
+}
+function konfirmasiPickerTanggal(){
+  document.getElementById('fTanggal').value=formatTanggalID(pickerTerpilih);
+  tutupPickerTanggal();
+}
+const isAppsScript = !!(window.google && google.script && google.script.run);
+const apiUrl = localStorage.getItem('rekap_api_url')||'https://script.google.com/macros/s/AKfycbzLGsuuvEt9-FRsMaP0iBl_yKLAyS6IzovNvc0J3tXhmwetwlEIzo8PJMAkDrYJXngm/exec';
+const MODE = isAppsScript ? 'appscript' : (apiUrl ? 'webapp' : 'demo');
+document.getElementById('onlineNotice').style.display = MODE==='demo' ? 'block' : 'none';
+document.getElementById('sApiUrl').value = apiUrl;
+function show(id,btn){
+  if(ROLE!=='admin' && id!=='input' && id!=='pin'){ id='input'; }
+  document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+}
+function callApi(action,payload){
+  if(MODE==='appscript'){
+    return new Promise((res,rej)=>{ google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(new Error(e.message||e))).api(action,payload||{}); });
+  }
+  if(MODE==='webapp'){
+    return fetch(apiUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,payload:payload||{}})})
+      .then(r=>r.json()).then(j=>{ if(j.error) throw new Error(j.error); return j; });
+  }
+  return Promise.reject(new Error('Belum terhubung ke sheet REKAP PULSA. Deploy lewat Apps Script di sheet itu, atau isi URL Web App di menu Pengaturan.'));
+}
+function num(id){ return parseMoneyValue(document.getElementById(id).value); }
+function labelOf(k){ return LABELS[k]||k; }
+function saldoLabel(k){ return 'Saldo ' + labelOf(k); }
+function extraLabel(key){ let x=EXTRA.find(e=>e.key===key); return x?x.label:key; }
+function colLetterJS(n){ let s=''; while(n>0){ let m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; }
+function renderExtraInputs(){
+  let box=document.getElementById('extraSaldoFields');
+  box.innerHTML = EXTRA.map(x=>`<label><span>Saldo ${x.label}</span> <input id="fExtra_${x.key}" type="text" inputmode="numeric" data-money="1" value="0"></label>`).join('');
+  EXTRA.forEach(x=>{ let el=document.getElementById('fExtra_'+x.key); if(el) attachMoneyInput(el); });
+}
+function renderExtraSettings(){
+  let box=document.getElementById('extraSaldoSettings');
+  if(!EXTRA.length){ box.innerHTML=''; return; }
+  box.innerHTML = '<h4>Kolom saldo tambahan</h4>' + EXTRA.map((x,i)=>`<label>Saldo tambahan ${i+1} (kolom ${colLetterJS(x.col)}) <input id="sExtra_${x.key}" value="${x.label}"></label>`).join('');
+}
+function applyLabels(){
+  document.querySelectorAll('[data-label-for]').forEach(el=>{ el.textContent = saldoLabel(el.getAttribute('data-label-for')); });
+  document.getElementById('sMitra').value = labelOf('mitra');
+  document.getElementById('sCg').value = labelOf('cg');
+  document.getElementById('sDigipos').value = labelOf('digipos');
+  document.getElementById('sDana').value = labelOf('dana');
+  document.getElementById('sLain').value = labelOf('lain');
+  renderExtraInputs();
+  renderExtraSettings();
+}
+function setRoleUI(){
+  let admin = ROLE==='admin';
+  document.getElementById('nav').classList.toggle('show', admin);
+  document.getElementById('roleBadge').textContent = admin ? 'ADMIN' : 'KASIR';
+  document.getElementById('roleBadge').classList.toggle('kasir', !admin);
+  document.getElementById('btnAdmin').style.display = admin ? 'none' : '';
+  document.getElementById('btnLock').style.display = admin ? '' : 'none';
+  document.getElementById('btnReload').style.display = admin ? '' : 'none';
+  document.getElementById('modeLabel').textContent = MODE==='demo' ? 'BELUM ONLINE — hubungkan dulu' : (admin ? 'Online: sheet REKAP PULSA via ' + (MODE==='appscript'?'Apps Script':'Web App URL') + ' — Admin' : 'Kasir — Input Harian');
+}
+async function loadData(){
+  if(MODE==='demo') return;
+  try{
+    if(ROLE==='admin' && PIN){
+      DATA = await callApi('getData', {role:'admin', pin:PIN});
+      if(DATA.labels) LABELS = Object.assign(LABELS, DATA.labels);
+      if(DATA.extraSaldos) EXTRA = DATA.extraSaldos;
+      NEXT_TUNAI_AWAL = (DATA.nextTunaiAwal === undefined || DATA.nextTunaiAwal === null) ? null : DATA.nextTunaiAwal;
+      if(DATA.rumus && DATA.rumus.S) document.getElementById('rumusS').textContent = DATA.rumus.S;
+      applyLabels();
+      renderAll();
+    } else {
+      let d = await callApi('getData', {role:'kasir'});
+      if(d.labels) LABELS = Object.assign(LABELS, d.labels);
+      if(d.extraSaldos) EXTRA = d.extraSaldos;
+      DATA = {rows:[],perBulan:[],ringkasan:{},terakhir:{totalTunai:d.lastTotalTunai||0},lastTotalTunai:d.lastTotalTunai||0};
+      applyLabels();
+    }
+  }catch(e){
+    if(String(e.message||'').indexOf('PIN')!==-1){ kunciAdmin(); toastError('Gagal', 'Sesi Admin berakhir (PIN salah). Kembali ke tampilan Kasir.'); }
+    else toastError('Gagal', 'Gagal memuat data: '+e.message);
+  }
+}
+function renderAll(){
+  let r = DATA.ringkasan||{};
+  document.getElementById('stats').innerHTML = [
+    ['💎','Total Aset Terakhir', rp(r.totalAsetTerakhir), true],
+    ['💵','Total Saldo Tunai Terakhir', rp(r.totalTunaiTerakhir), false],
+    ['🧾','Total Piutang Terakhir', rp(r.totalPiutangTerakhir), false],
+    ['📱','Saldo Elektronik Terakhir', rp(r.saldoElektronikTerakhir), false],
+    ['🛒','Total Penjualan (semua)', rp(r.totalPenjualan), false],
+    ['📋','Jumlah Entri', DATA.jumlahBaris||0, false]
+  ].map(x=>`<div class="card stat ${x[3]?'accent':''}"><div class="ico">${x[0]}</div><span>${x[1]}</span><b>${x[2]}</b></div>`).join('');
+  document.getElementById('tglTerakhir').textContent = r.tanggalTerakhir || '';
+  let last = DATA.terakhir||{};
+  let extraRows = EXTRA.map(x=>`<span>Saldo ${x.label}</span><b>${rp(last.extra ? last.extra[x.key] : 0)}</b>`).join('');
+  document.getElementById('posisi').innerHTML =
+    `<span>${saldoLabel('mitra')}</span><b>${rp(last.mitra)}</b>` +
+    `<span>${saldoLabel('cg')}</span><b>${rp(last.cg)}</b>` +
+    `<span>${saldoLabel('digipos')}</span><b>${rp(last.digipos)}</b>` +
+    `<span>${saldoLabel('dana')}</span><b>${rp(last.dana)}</b>` +
+    `<span>${saldoLabel('lain')}</span><b>${rp(last.lain)}</b>` + extraRows +
+    `<span>Tunai awal</span><b>${rp(last.tunaiAwal)}</b>` +
+    `<span>Penjualan</span><b>${rp(last.penjualan)}</b>` +
+    `<span>Bayar piutang</span><b>${rp(last.bayarPiutang)}</b>` +
+    `<span>Isi saldo</span><b>${rp(last.isiSaldo)}</b>` +
+    `<span>Piutang</span><b>${rp(last.piutang)}</b>` +
+    `<span>Lain-lain</span><b>${rp(last.lainLain)}</b>`;
+  let tail = (DATA.rows||[]).slice(-12);
+  let maxAset = Math.max(1, ...tail.map(x=>x.totalAset));
+  document.getElementById('chartAset').innerHTML = tail.map(x=>`<div style="font-size:12px">${x.tanggal} — ${rp(x.totalAset)}<div class="bar" style="width:${Math.round(x.totalAset/maxAset*100)}%"></div></div>`).join('');
+  let maxJual = Math.max(1, ...(DATA.perBulan||[]).map(x=>x.penjualan));
+  document.getElementById('chartBulan').innerHTML = (DATA.perBulan||[]).map(x=>`<div style="font-size:12px">${x.bulan} — penjualan ${rp(x.penjualan)} • ${x.jumlah} entri<div class="bar" style="width:${Math.round(x.penjualan/maxJual*100)}%"></div></div>`).join('');
+  let fb = document.getElementById('filterBulan');
+  fb.innerHTML = '<option value="">Semua bulan</option>' + (DATA.perBulan||[]).map(x=>`<option value="${x.bulan}">${x.bulan}</option>`).join('');
+  document.getElementById('bulananTable').innerHTML = `<table><tr><th>Bulan</th><th>Entri</th><th>Penjualan</th><th>Isi Saldo</th><th>Bayar Piutang</th><th>Total Aset Terakhir</th></tr>` + (DATA.perBulan||[]).map(x=>`<tr><td>${x.bulan}</td><td>${x.jumlah}</td><td>${rp(x.penjualan)}</td><td>${rp(x.isiSaldo)}</td><td>${rp(x.bayarPiutang)}</td><td>${rp(x.totalAsetTerakhir)}</td></tr>`).join('') + `</table>`;
+  renderRiwayat();
+  renderNextTunaiAwal();
+}
+function renderRiwayat(){
+  let q = (document.getElementById('cari').value||'').toLowerCase();
+  let fb = document.getElementById('filterBulan').value||'';
+  let rows = (DATA.rows||[]).filter(x=>{
+    if(q && !(x.tanggal.toLowerCase().includes(q) || x.timestamp.toLowerCase().includes(q))) return false;
+    if(fb){ let p=x.tanggal.split('/'); if(p.length===3 && (p[1]+'/'+p[2])!==fb) return false; }
+    return true;
+  }).slice().reverse();
+  document.getElementById('riwayatTable').innerHTML = `<table><tr><th>Tanggal</th><th>Saldo Elektronik</th><th>Tunai Awal</th><th>Penjualan</th><th>Isi Saldo</th><th>Total Tunai</th><th>Total Piutang</th><th>Total Aset</th><th></th></tr>` +
+    rows.map(x=>`<tr><td>${x.tanggal}</td><td>${rp(x.saldoElektronik)}</td><td>${rp(x.tunaiAwal)}</td><td>${rp(x.penjualan)}</td><td>${rp(x.isiSaldo)}</td><td>${rp(x.totalTunai)}</td><td>${rp(x.totalPiutang)}</td><td>${rp(x.totalAset)}</td><td><button class="secondary" onclick="editRow(${x.row})">Edit</button> <button class="danger" onclick="hapusRow(${x.row})">Hapus</button></td></tr>`).join('') + `</table><p style="color:var(--muted)">Menampilkan ${rows.length} dari ${DATA.rows.length} entri.</p>`;
+}
+function getForm(){
+  let extra={};
+  EXTRA.forEach(x=>{ extra[x.key]=num('fExtra_'+x.key); });
+  return {
+    row: document.getElementById('fRow').value||'',
+    tanggal: document.getElementById('fTanggal').value,
+    mitra: num('fMitra'), cg: num('fCg'), digipos: num('fDigipos'), dana: num('fDana'), lain: num('fLain'),
+    extra: extra,
+    penjualan: num('fPenjualan'), bayarPiutang: num('fBayarPiutang'),
+    isiSaldo: num('fIsiSaldo'), piutang: num('fPiutang'), lainLain: num('fLainLain')
+  };
+}
+['fMitra','fCg','fDigipos','fDana','fLain','fPenjualan','fBayarPiutang','fIsiSaldo','fPiutang','fLainLain'].forEach(id=>attachMoneyInput(document.getElementById(id)));
+attachMoneyInput(document.getElementById('sNextTunaiAwal'), true);
+function resetForm(){
+  document.getElementById('fRow').value='';
+  document.getElementById('fTanggal').value=formatTanggalID(new Date());
+  ['fMitra','fCg','fDigipos','fDana','fLain','fPenjualan','fBayarPiutang','fIsiSaldo','fPiutang','fLainLain'].forEach(id=>setMoneyValue(id,0));
+  EXTRA.forEach(x=>{ let el=document.getElementById('fExtra_'+x.key); if(el) el.value='0'; });
+}
+async function simpan(){
+  let f=getForm();
+  if(!f.tanggal) return toastInfo('Perhatian', 'Tanggal wajib diisi (DD/MM/YYYY).');
+  try{
+    if(f.row){
+      if(ROLE!=='admin') return toastInfo('Perhatian', 'Edit hanya bisa dilakukan Admin.');
+      f.pin=PIN;
+      await callApi('editRekap', f); toastSukses('Berhasil disimpan', 'Baris diperbarui. Rumus dihitung ulang oleh Sheet.');
+    }
+    else { await callApi('tambahRekap', f); toastSukses('Berhasil disimpan', 'Rekap harian tersimpan ke sheet REKAP PULSA.'); }
+    resetForm(); await loadData();
+  }catch(e){
+    if(String(e.message||'').indexOf('PIN')!==-1){ kunciAdmin(); toastError('Gagal', 'PIN Admin salah — kembali ke tampilan Kasir.'); }
+    else toastError('Gagal', 'Gagal menyimpan: '+e.message);
+  }
+}
+async function simpanLabels(){
+  let extra={};
+  EXTRA.forEach(x=>{ let el=document.getElementById('sExtra_'+x.key); if(el) extra[x.key]=el.value; });
+  let p = {
+    pin: PIN,
+    mitra: document.getElementById('sMitra').value,
+    cg: document.getElementById('sCg').value,
+    digipos: document.getElementById('sDigipos').value,
+    dana: document.getElementById('sDana').value,
+    lain: document.getElementById('sLain').value,
+    extra: extra
+  };
+  try{
+    let out = await callApi('saveLabels', p);
+    if(out.labels) LABELS = out.labels;
+    if(out.extraSaldos) EXTRA = out.extraSaldos;
+    applyLabels(); renderAll();
+    toastSukses('Berhasil', 'Nama saldo disimpan. Header sheet ikut berubah, data dan rumus tidak berubah.');
+  }catch(e){ toastError('Gagal', 'Gagal menyimpan nama saldo: '+e.message); }
+}
+async function tambahSaldoKolom(){
+  let label=document.getElementById('sNewSaldo').value.trim();
+  if(!label) return toastInfo('Perhatian', 'Isi dulu nama saldo barunya.');
+  try{
+    let out = await callApi('tambahSaldoKolom', {pin:PIN, label:label});
+    EXTRA = out.extraSaldos||EXTRA;
+    document.getElementById('sNewSaldo').value='';
+    applyLabels(); await loadData();
+    toastSukses('Berhasil', 'Kolom saldo "'+label+'" ditambahkan. Kolom ini sekarang muncul di form Kasir dan ikut terhitung di Total Aset.');
+  }catch(e){ toastError('Gagal', 'Gagal menambah kolom saldo: '+e.message); }
+}
+/* ---- Tunai Awal sekali-pakai (v3.3, Pengaturan Admin) ---- */
+let NEXT_TUNAI_AWAL = null;
+function renderNextTunaiAwal(){
+  let info = document.getElementById('nextTunaiInfo');
+  if(!info) return;
+  if(NEXT_TUNAI_AWAL === null || NEXT_TUNAI_AWAL === undefined){
+    info.innerHTML = 'Saat ini: <b>otomatis</b> (tidak ada Tunai Awal manual yang menunggu).';
+  } else {
+    info.innerHTML = 'Tunai awal berikutnya: <b>' + rp(NEXT_TUNAI_AWAL) + '</b> — akan dipakai sekali untuk simpan berikutnya.';
+  }
+  let el = document.getElementById('sNextTunaiAwal');
+  if(el && document.activeElement !== el){
+    el.value = (NEXT_TUNAI_AWAL === null || NEXT_TUNAI_AWAL === undefined) ? '' : formatMoney(NEXT_TUNAI_AWAL);
+  }
+}
+async function simpanNextTunaiAwal(){
+  let el = document.getElementById('sNextTunaiAwal');
+  let t = el.value.trim();
+  try{
+    let out = await callApi('setNextTunaiAwal', {pin:PIN, value: t==='' ? '' : parseMoneyValue(t)});
+    NEXT_TUNAI_AWAL = (out.nextTunaiAwal === undefined || out.nextTunaiAwal === null) ? null : out.nextTunaiAwal;
+    renderNextTunaiAwal();
+    toastSukses('Berhasil', t==='' ? 'Tunai Awal berikutnya dihapus — simpan berikutnya kembali otomatis.' : 'Tunai Awal berikutnya disimpan (' + rp(NEXT_TUNAI_AWAL) + '). Dipakai sekali untuk simpan berikutnya.');
+  }catch(e){ toastError('Gagal', 'Gagal menyimpan Tunai Awal: '+e.message); }
+}
+async function hapusNextTunaiAwal(){
+  try{
+    await callApi('setNextTunaiAwal', {pin:PIN, value:''});
+    NEXT_TUNAI_AWAL = null;
+    document.getElementById('sNextTunaiAwal').value='';
+    renderNextTunaiAwal();
+    toastSukses('Berhasil', 'Tunai Awal berikutnya dihapus — simpan berikutnya kembali otomatis.');
+  }catch(e){ toastError('Gagal', 'Gagal menghapus Tunai Awal: '+e.message); }
+}
+async function gantiPin(){
+  let lama=document.getElementById('pinLama').value;
+  let baru=document.getElementById('pinBaru').value;
+  if(!lama || !baru) return toastInfo('Perhatian', 'Isi PIN lama dan PIN baru.');
+  try{
+    await callApi('changePin', {pin:lama, newPin:baru});
+    PIN=baru; sessionStorage.setItem('rekap_admin_pin', PIN);
+    document.getElementById('pinLama').value=''; document.getElementById('pinBaru').value='';
+    toastSukses('Berhasil', 'PIN Admin berhasil diganti.');
+  }catch(e){ toastError('Gagal', 'Gagal ganti PIN: '+e.message); }
+}
+function editRow(row){
+  if(ROLE!=='admin') return;
+  let x=(DATA.rows||[]).find(r=>r.row===row); if(!x) return;
+  document.getElementById('fRow').value=x.row;
+  document.getElementById('fTanggal').value=x.tanggal;
+  setMoneyValue('fMitra',x.mitra); setMoneyValue('fCg',x.cg); setMoneyValue('fDigipos',x.digipos); setMoneyValue('fDana',x.dana); setMoneyValue('fLain',x.lain);
+  EXTRA.forEach(ex=>{ let el=document.getElementById('fExtra_'+ex.key); if(el) el.value=formatMoney((x.extra && x.extra[ex.key])||0); });
+  setMoneyValue('fPenjualan',x.penjualan); setMoneyValue('fBayarPiutang',x.bayarPiutang);
+  setMoneyValue('fIsiSaldo',x.isiSaldo); setMoneyValue('fPiutang',x.piutang); setMoneyValue('fLainLain',x.lainLain);
+  show('input', document.querySelectorAll('nav button')[1]); window.scrollTo(0,0);
+}
+async function hapusRow(row){
+  if(ROLE!=='admin') return;
+  if(!(await tanyaKonfirmasi('Hapus baris?', 'Hapus baris ini dari sheet?', 'Ya, Hapus'))) return;
+  try{ await callApi('hapusRekap',{pin:PIN, row:row}); await loadData(); toastSukses('Berhasil', 'Baris dihapus dari sheet.'); }
+  catch(e){ toastError('Gagal', 'Gagal menghapus: '+e.message); }
+}
+function exportCSV(){
+  let head=[ 'Tanggal', saldoLabel('mitra'), saldoLabel('cg'), saldoLabel('digipos'), saldoLabel('dana'), saldoLabel('lain')].concat(EXTRA.map(x=>'Saldo '+x.label)).concat(['Tunai Awal','Penjualan','Bayar Piutang','Isi Saldo','Piutang','Lain-lain','Total Tunai','Total Piutang','Total Aset']);
+  let rows=[head];
+  (DATA.rows||[]).forEach(x=>rows.push([x.tanggal,x.mitra,x.cg,x.digipos,x.dana,x.lain].concat(EXTRA.map(ex=>(x.extra&&x.extra[ex.key])||0)).concat([x.tunaiAwal,x.penjualan,x.bayarPiutang,x.isiSaldo,x.piutang,x.lainLain,x.totalTunai,x.totalPiutang,x.totalAset])));
+  let csv=rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  let a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='rekap-pulsa.csv'; a.click();
+}
+function simpanApiUrl(){ let u=document.getElementById('sApiUrl').value.trim(); if(u) localStorage.setItem('rekap_api_url',u); location.reload(); }
+/* ---- Notifikasi bertema aplikasi (v3.6) ----
+ * Menggantikan SEMUA dialog bawaan browser. Satu overlay +
+ * kartu modal tengah layar, tema charcoal/oren seperti aplikasi.
+ * - toastSukses/toastInfo: judul + pesan, ikon ✓/! oren, hilang otomatis
+ *   ~2,5 detik; bisa juga ditutup tombol OK atau ketuk di luar kartu.
+ * - toastError: gaya sama, aksen merah, tampil ~4 detik.
+ * - tanyaKonfirmasi(judul, pesan, labelYa): Promise<boolean> — hapus
+ *   HANYA jalan setelah tombol "Ya, Hapus" diklik; "Batal" (atau ketuk
+ *   luar tidak berlaku di sini) membatalkan tanpa apa pun. Modal ini
+ *   elemen DOM biasa, jadi agen browser bisa mengklik tombolnya sendiri
+ *   (id: ntBtnYa / ntBtnBatal / ntBtnOk).
+ * Semua pesan teks dipertahankan persis seperti dialog lama. */
+let ntTimer=null;
+let ntMode='toast';
+function ntTutup(){
+  var o=document.getElementById('ntOverlay');
+  if(o) o.style.display='none';
+  if(ntTimer){ clearTimeout(ntTimer); ntTimer=null; }
+}
+function ntTampil(judul, pesan, jenis, tombol){
+  if(ntTimer){ clearTimeout(ntTimer); ntTimer=null; }
+  var o=document.getElementById('ntOverlay');
+  var m=o.querySelector('.nt-modal');
+  m.className='nt-modal'+(jenis==='error'?' error':'');
+  document.getElementById('ntIcon').textContent = jenis==='sukses' ? '✓' : '!';
+  document.getElementById('ntTitle').textContent=judul;
+  document.getElementById('ntMsg').textContent=pesan;
+  var a=document.getElementById('ntActions');
+  a.innerHTML='';
+  (tombol||[]).forEach(function(t){
+    var b=document.createElement('button');
+    b.type='button'; b.className=t.cls; b.textContent=t.label;
+    if(t.id) b.id=t.id;
+    b.onclick=t.onClick;
+    a.appendChild(b);
+  });
+  o.style.display='flex';
+}
+function ntKetukLuar(){
+  /* Toast boleh ditutup ketuk luar; konfirmasi TIDAK — harus pilih tombol. */
+  if(ntMode==='toast') ntTutup();
+}
+function toastSukses(judul, pesan){
+  ntMode='toast';
+  ntTampil(judul, pesan, 'sukses', [{label:'OK', cls:'nt-ok', id:'ntBtnOk', onClick:ntTutup}]);
+  ntTimer=setTimeout(ntTutup, 2500);
+}
+function toastInfo(judul, pesan){
+  ntMode='toast';
+  ntTampil(judul, pesan, 'info', [{label:'OK', cls:'nt-ok', id:'ntBtnOk', onClick:ntTutup}]);
+  ntTimer=setTimeout(ntTutup, 2500);
+}
+function toastError(judul, pesan){
+  ntMode='toast';
+  ntTampil(judul, pesan, 'error', [{label:'OK', cls:'nt-ok', id:'ntBtnOk', onClick:ntTutup}]);
+  ntTimer=setTimeout(ntTutup, 4000);
+}
+function tanyaKonfirmasi(judul, pesan, labelYa){
+  ntMode='konfirmasi';
+  return new Promise(function(resolve){
+    ntTampil(judul, pesan, 'konfirmasi', [
+      {label:'Batal', cls:'nt-batal', id:'ntBtnBatal', onClick:function(){ ntTutup(); resolve(false); }},
+      {label:labelYa, cls:'nt-ya', id:'ntBtnYa', onClick:function(){ ntTutup(); resolve(true); }}
+    ]);
+  });
+}
+/* ---- PIN Admin ---- */
+let pinEntry='';
+function pinDots(){ document.querySelectorAll('#pinDots span').forEach((s,i)=>s.classList.toggle('on', i<pinEntry.length)); }
+function bukaPin(){ pinEntry=''; document.getElementById('pinError').textContent=''; pinDots(); show('pin'); }
+function pinBatal(){ pinEntry=''; pinDots(); show('input'); }
+function pinHapus(){ pinEntry=pinEntry.slice(0,-1); pinDots(); }
+function pinDigit(d){
+  if(pinEntry.length>=4) return;
+  pinEntry+=d; pinDots();
+  if(pinEntry.length===4) cekPin();
+}
+async function cekPin(){
+  try{
+    let out=await callApi('verifyPin', {pin:pinEntry});
+    if(out.ok){
+      PIN=pinEntry; sessionStorage.setItem('rekap_admin_pin', PIN);
+      ROLE='admin'; setRoleUI();
+      pinEntry=''; pinDots();
+      show('dashboard', document.querySelectorAll('nav button')[0]);
+      await loadData();
+    } else {
+      document.getElementById('pinError').textContent='PIN salah, coba lagi.';
+      pinEntry=''; pinDots();
+    }
+  }catch(e){ document.getElementById('pinError').textContent='Gagal memeriksa PIN: '+e.message; pinEntry=''; pinDots(); }
+}
+function kunciAdmin(){
+  ROLE='kasir'; PIN=''; sessionStorage.removeItem('rekap_admin_pin');
+  pinEntry=''; setRoleUI(); show('input'); loadData();
+}
+/* ---- mulai: Kasir default, tanpa login ---- */
+setRoleUI();
+show('input');
+applyLabels();
+resetForm();
+(async function init(){
+  if(MODE==='demo'){ return; }
+  if(PIN){
+    try{
+      let out=await callApi('verifyPin', {pin:PIN});
+      if(out.ok){ ROLE='admin'; setRoleUI(); show('dashboard', document.querySelectorAll('nav button')[0]); }
+      else { PIN=''; sessionStorage.removeItem('rekap_admin_pin'); setRoleUI(); }
+    }catch(e){ PIN=''; sessionStorage.removeItem('rekap_admin_pin'); setRoleUI(); }
+  }
+  await loadData();
+})();
+</script>
+</body>
+</html>
