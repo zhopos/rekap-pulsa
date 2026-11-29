@@ -49,6 +49,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius
 input:focus,select:focus{outline:2px solid #FDBA74;border-color:var(--brand)}
 label{font-size:13px;color:#475569;font-weight:600}
 button.primary{background:var(--brand);color:#fff;border:0;padding:12px 18px;border-radius:12px;cursor:pointer;font-weight:700;font-size:15px;width:100%}
+button.primary:disabled{opacity:.6;cursor:wait}
 button.secondary{background:#FFF1E6;color:var(--brand-dark);border:0;padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:600}
 button.danger{background:#fee2e2;color:var(--red);border:0;padding:7px 10px;border-radius:8px;cursor:pointer}
 table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -100,6 +101,8 @@ code{background:#f1f5f9;padding:2px 6px;border-radius:6px}
 .nt-modal{background:#fff;border-radius:18px;width:100%;max-width:340px;padding:24px 20px 20px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35);animation:fade .2s ease}
 .nt-icon{width:56px;height:56px;border-radius:50%;background:#FFF1E6;color:var(--brand);display:grid;place-items:center;font-size:28px;font-weight:700;margin:0 auto 12px}
 .nt-modal.error .nt-icon{background:#fee2e2;color:var(--red)}
+.nt-icon.loading{animation:putar 1s linear infinite}
+@keyframes putar{to{transform:rotate(360deg)}}
 .nt-modal h3{margin:0 0 6px;font-size:18px}
 .nt-modal p{margin:0 0 16px;color:var(--muted);font-size:14px}
 .nt-actions{display:flex;gap:10px;justify-content:center}
@@ -167,7 +170,7 @@ code{background:#f1f5f9;padding:2px 6px;border-radius:6px}
 <label>(PENG.) Piutang <input id="fPiutang" type="text" inputmode="numeric" data-money="1" value="0"></label>
 <label>(PENG.) Lain-lain <input id="fLainLain" type="text" inputmode="numeric" data-money="1" value="0"></label>
 </div>
-<div class="flex noprint"><button class="primary" onclick="simpan()">💾 Simpan ke Sheet</button><button class="secondary" onclick="resetForm()">Batal / Form Baru</button></div>
+<div class="flex noprint"><button class="primary" id="btnSimpan" onclick="simpan()">💾 Simpan ke Sheet</button><button class="secondary" onclick="resetForm()">Batal / Form Baru</button></div>
 </div>
 </section>
 
@@ -506,9 +509,12 @@ function resetForm(){
 async function simpan(){
   let f=getForm();
   if(!f.tanggal) return toastInfo('Perhatian', 'Tanggal wajib diisi (DD/MM/YYYY).');
+  let btn=document.getElementById('btnSimpan');
+  if(btn){ btn.disabled=true; btn.textContent='⏳ Menyimpan…'; }
+  tampilMenyimpan();
   try{
     if(f.row){
-      if(ROLE!=='admin') return toastInfo('Perhatian', 'Edit hanya bisa dilakukan Admin.');
+      if(ROLE!=='admin'){ toastInfo('Perhatian', 'Edit hanya bisa dilakukan Admin.'); return; }
       f.pin=PIN;
       await callApi('editRekap', f); toastSukses('Berhasil disimpan', 'Baris diperbarui. Rumus dihitung ulang oleh Sheet.');
     }
@@ -517,6 +523,8 @@ async function simpan(){
   }catch(e){
     if(String(e.message||'').indexOf('PIN')!==-1){ kunciAdmin(); toastError('Gagal', 'PIN Admin salah — kembali ke tampilan Kasir.'); }
     else toastError('Gagal', 'Gagal menyimpan: '+e.message);
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent='💾 Simpan ke Sheet'; }
   }
 }
 async function simpanLabels(){
@@ -644,7 +652,8 @@ function ntTampil(judul, pesan, jenis, tombol){
   var o=document.getElementById('ntOverlay');
   var m=o.querySelector('.nt-modal');
   m.className='nt-modal'+(jenis==='error'?' error':'');
-  document.getElementById('ntIcon').textContent = jenis==='sukses' ? '✓' : '!';
+  document.getElementById('ntIcon').textContent = jenis==='sukses' ? '✓' : (jenis==='loading' ? '↻' : '!');
+  document.getElementById('ntIcon').className = 'nt-icon' + (jenis==='loading' ? ' loading' : '');
   document.getElementById('ntTitle').textContent=judul;
   document.getElementById('ntMsg').textContent=pesan;
   var a=document.getElementById('ntActions');
@@ -676,6 +685,13 @@ function toastError(judul, pesan){
   ntMode='toast';
   ntTampil(judul, pesan, 'error', [{label:'OK', cls:'nt-ok', id:'ntBtnOk', onClick:ntTutup}]);
   ntTimer=setTimeout(ntTutup, 4000);
+}
+/* Notif "Menyimpan…" (v3.8): kartu tengah yang sama seperti notif lain,
+ * ikon ↻ berputar, tanpa tombol, tanpa timer — digantikan toast sukses/gagal
+ * begitu simpan selesai. Tombol Simpan dikunci selama proses (anti ketuk ganda). */
+function tampilMenyimpan(){
+  ntMode='toast';
+  ntTampil('Menyimpan…', 'Mohon tunggu, data sedang disimpan ke sheet.', 'loading', []);
 }
 function tanyaKonfirmasi(judul, pesan, labelYa){
   ntMode='konfirmasi';
